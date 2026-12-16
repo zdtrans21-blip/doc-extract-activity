@@ -1,0 +1,17 @@
+{
+  "name": "doc-extract-activity",
+  "version": "0.1.0",
+  "description": "Bitrix24 bizproc activity: recognize a document via LLM and fill smart-process fields",
+  "main": "index.js",
+  "private": true,
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "axios": "^1.7.7",
+    "express": "^4.19.2"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
