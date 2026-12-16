@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { inspectSpike } = require('../index');
+const { inspectSpike } = require('../services/spike');
 
 const stamp = '2026-12-16T04:42:15.767Z';
 const config = JSON.stringify({ version: 1, spike: true, savedAt: stamp });
@@ -9,7 +9,7 @@ for (const [name, body] of Object.entries({
   base64url: { properties: { fields_config: 'OCR1_' + Buffer.from(config).toString('base64url') } },
   uppercase: { PROPERTIES: { FIELDS_CONFIG: config } },
   serialized: { properties: JSON.stringify({ fieldsConfig: config }) },
-  array: { properties: { fields_config: [config] } }
+  array: { properties: { fields_config: [config] } },
 })) {
   test(name, () => {
     const result = inspectSpike(body);

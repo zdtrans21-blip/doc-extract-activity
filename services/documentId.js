@@ -6,7 +6,7 @@
  * item_id берём по /_(\d+)$/, entityTypeId — из DYNAMIC_<entityTypeId>_<id>.
  */
 function parseDocumentId(documentId) {
-  const parts = Array.isArray(documentId) ? documentId : (documentId ? [documentId] : []);
+  const parts = Array.isArray(documentId) ? documentId : documentId ? [documentId] : [];
   const last = parts.length ? String(parts[parts.length - 1]) : '';
   const dyn = last.match(/^DYNAMIC_(\d+)_(\d+)$/i);
   if (dyn) return { entityTypeId: Number(dyn[1]), itemId: Number(dyn[2]) };
@@ -16,7 +16,7 @@ function parseDocumentId(documentId) {
 
 /** entityTypeId из document_type: ["crm", "...Dynamic", "DYNAMIC_<id>"]. */
 function entityTypeIdFromDocumentType(documentType) {
-  const parts = Array.isArray(documentType) ? documentType : (documentType ? [documentType] : []);
+  const parts = Array.isArray(documentType) ? documentType : documentType ? [documentType] : [];
   const last = parts.length ? String(parts[parts.length - 1]) : '';
   const m = last.match(/^DYNAMIC_(\d+)$/i);
   return m ? Number(m[1]) : null;

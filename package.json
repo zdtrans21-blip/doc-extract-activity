@@ -5,13 +5,19 @@
   "main": "index.js",
   "private": true,
   "scripts": {
-    "start": "node index.js"
+    "start": "node index.js",
+    "test": "node --test tests/*.test.js",
+    "register": "node --env-file=server-auth/.env install.js"
   },
   "dependencies": {
+    "@napi-rs/canvas": "^0.1.88",
     "axios": "^1.7.7",
-    "express": "^4.19.2"
+    "express": "^4.19.2",
+    "ipaddr.js": "^2.5.0",
+    "pdfjs-dist": "^5.4.624",
+    "sharp": "^0.34.5"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13"
   }
 }

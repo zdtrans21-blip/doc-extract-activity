@@ -1,11 +1,24 @@
 'use strict';
 
-const ALLOWED_TYPES = ['string', 'text', 'int', 'double', 'money', 'bool', 'date', 'datetime', 'select', 'user'];
+const ALLOWED_TYPES = [
+  'string',
+  'text',
+  'int',
+  'double',
+  'money',
+  'bool',
+  'date',
+  'datetime',
+  'select',
+  'user',
+];
 const MAX_FIELDS = 100;
 
 /** Канонический ключ кода поля для сравнения: UF_CRM_189_NUMBER и ufCrm189Number дают одно и то же. */
 function codeKey(code) {
-  return String(code || '').replace(/_/g, '').toLowerCase();
+  return String(code || '')
+    .replace(/_/g, '')
+    .toLowerCase();
 }
 
 function isTrue(v) {
@@ -19,7 +32,10 @@ function isTrue(v) {
  */
 function parseFieldsConfig(raw) {
   if (raw === undefined || raw === null || (typeof raw === 'string' && raw.trim() === '')) {
-    return { ok: false, error: 'Список полей (fields_config) пуст. Откройте окно настроек действия и добавьте поля.' };
+    return {
+      ok: false,
+      error: 'Список полей (fields_config) пуст. Откройте окно настроек действия и добавьте поля.',
+    };
   }
   let data = raw;
   if (typeof raw === 'string') {
@@ -33,7 +49,10 @@ function parseFieldsConfig(raw) {
     return { ok: false, error: 'fields_config должен быть JSON-объектом вида {"version":1,"fields":[...]}' };
   }
   if (data.version !== 1) {
-    return { ok: false, error: `Неизвестная версия fields_config: ${JSON.stringify(data.version)}. Поддерживается version: 1` };
+    return {
+      ok: false,
+      error: `Неизвестная версия fields_config: ${JSON.stringify(data.version)}. Поддерживается version: 1`,
+    };
   }
   if (!Array.isArray(data.fields)) {
     return { ok: false, error: 'В fields_config нет массива fields' };
@@ -59,10 +78,14 @@ function parseFieldsConfig(raw) {
     const label = typeof f.label === 'string' ? f.label.trim() : '';
     if (!target) problems.push(`строка ${n}: не выбрано поле назначения (target)`);
     if (!prompt) problems.push(`строка ${n}: пустое описание «что искать» (prompt)`);
-    if (!ALLOWED_TYPES.includes(type)) problems.push(`строка ${n}: недопустимый тип ${JSON.stringify(f.type)}; допустимо: ${ALLOWED_TYPES.join(', ')}`);
+    if (!ALLOWED_TYPES.includes(type))
+      problems.push(
+        `строка ${n}: недопустимый тип ${JSON.stringify(f.type)}; допустимо: ${ALLOWED_TYPES.join(', ')}`,
+      );
     if (target) {
       const key = codeKey(target);
-      if (seen.has(key)) problems.push(`строки ${seen.get(key)} и ${n}: одно и то же поле назначения ${target}`);
+      if (seen.has(key))
+        problems.push(`строки ${seen.get(key)} и ${n}: одно и то же поле назначения ${target}`);
       else seen.set(key, n);
     }
     return { index: n, label: label || target, prompt, target, type, required: isTrue(f.required) };

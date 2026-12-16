@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Распознать документ и заполнить поля</title>
+    <link rel="stylesheet" href="/ui/style.css" />
+    <script id="initial" type="application/json">
+      STATE_JSON
+    </script>
+    <script src="https://api.bitrix24.com/api/v1/"></script>
+    <script defer src="/meta.js"></script>
+    <script defer src="/ui/app.js"></script>
+  </head>
+  <body>
+    <form id="form" autocomplete="off">
+      <header>
+        <div><b>Распознавание документа</b><small id="context">Подключение к Битрикс24…</small></div>
+        <button class="primary" type="submit" id="save" disabled>Сохранить</button>
+      </header>
+      <div id="feedback" role="status"></div>
+      <section>
+        <h2>Источник документа</h2>
+        <div class="grid">
+          <label>Файл в карточке<select id="source_file_field"></select></label>
+          <label>Ссылка HTTPS или ID файла Диска<input id="source_file_url" placeholder="https://…" /></label>
+        </div>
+        <label
+          >Общие правила<textarea
+            id="general_prompt"
+            placeholder="Например, это акт сверки. Все суммы в рублях."
+          ></textarea>
+        </label>
+      </section>
+      <section>
+        <h2>Какие поля заполнить <span id="count"></span></h2>
+        <div id="rows"></div>
+        <button type="button" id="add">＋ Добавить поле</button>
+      </section>
+      <section>
+        <h2>Запись результата</h2>
+        <div class="grid">
+          <label
+            >Режим<select id="write_mode">
+              <option value="write">Записать в карточку</option>
+              <option value="dry_run">Проверить без записи</option>
+            </select></label
+          >
+          <label
+            >Непустые поля<select id="overwrite_policy">
+              <option value="fill_empty">Оставить как есть</option>
+              <option value="overwrite">Перезаписать</option>
+            </select></label
+          >
+          <label
+            >Минимальная уверенность<input
+              type="number"
+              min="0"
+              max="1"
+              step="0.01"
+              id="min_confidence"
+              value="0.5"
+              required
+          /></label>
+          <label
+            >Комментарий в таймлайне<select id="write_comment">
+              <option value="N">Нет</option>
+              <option value="Y">Да, добавить отчёт</option>
+            </select></label
+          >
+        </div>
+      </section>
+      <details open>
+        <summary>Модель и доступ</summary>
+        <div class="grid">
+          <label class="full"
+            >Адрес API, совместимого с OpenAI<input
+              id="llm_api_url"
+              type="url"
+              placeholder="https://api.openai.com/v1/chat/completions"
+          /></label>
+          <label>Модель<input id="llm_model" placeholder="gpt-4o" /></label>
+          <label
+            >Ключ API<input
+              id="llm_credential_key"
+              type="password"
+              autocomplete="new-password"
+              placeholder="Из окружения сервера"
+          /></label>
+          <label>Пользователь Basic Auth<input id="llm_credential_user" /></label>
+          <label
+            >Чтение PDF<select id="vision">
+              <option value="auto">Текст или изображение</option>
+              <option value="always">Всегда по изображению</option>
+            </select></label
+          >
+          <label
+            >Температура<input type="number" id="temperature" min="0" max="2" step="0.1" value="0" required
+          /></label>
+          <label>Лимит страниц<input type="number" min="1" id="max_pages" value="20" required /></label>
+        </div>
+        <small
+          >Модель получит содержимое документа. Введённый ключ хранится в шаблоне БП. Для общего ключа
+          используйте LLM_API_KEY на сервере.</small
+        >
+      </details>
+      <details>
+        <summary>Другой элемент смарт-процесса</summary>
+        <div class="grid">
+          <label
+            >ID смарт-процесса<input
+              id="entity_type_id"
+              type="number"
+              min="128"
+              placeholder="Текущий" /></label
+          ><label>ID элемента<input id="item_id" type="number" min="1" placeholder="Текущий" /></label>
+        </div>
+      </details>
+      <button class="primary" type="submit" id="bottom" disabled>Сохранить настройки</button>
+      <small>После передачи настроек сохраните действие и сам шаблон процесса.</small>
+    </form>
+    <template id="row">
+      <article>
+        <div class="bar">
+          <b class="num"></b
+          ><span class="commands"
+            ><button type="button" data-op="up" aria-label="Выше">↑</button
+            ><button type="button" data-op="down" aria-label="Ниже">↓</button
+            ><button type="button" data-op="remove">Удалить</button></span
+          >
+        </div>
+        <div class="grid">
+          <label>Название для отчёта<input class="label" placeholder="Из названия поля" /></label>
+          <label>Поиск по полям<input class="filter" type="search" placeholder="Название или код" /></label>
+          <label class="full">Поле назначения<select class="target"></select></label>
+          <small class="options full"></small>
+          <label>Тип<select class="type"></select></label
+          ><label class="check"><input type="checkbox" class="required" /> Обязательное</label>
+          <label class="full"
+            >Что искать в документе<textarea
+              class="prompt"
+              placeholder="Номер договора из шапки после слов «Договор №»"
+            ></textarea>
+          </label>
+        </div>
+        <div class="warning"></div></article
+    ></template>
+  </body>
+</html>

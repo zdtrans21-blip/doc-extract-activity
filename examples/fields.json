@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "fields": [
+    {"target":"UF_CRM_189_NUMBER","type":"string","label":"Номер договора","prompt":"Номер после слов «Договор №» в шапке","required":true},
+    {"target":"UF_CRM_189_DATE","type":"date","label":"Дата договора","prompt":"Дата подписания договора в шапке","required":true},
+    {"target":"UF_CRM_189_AMOUNT","type":"money","label":"Итого","prompt":"Итоговая сумма с НДС в строке «Всего к оплате»","required":false}
+  ]
+}
