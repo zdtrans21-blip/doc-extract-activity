@@ -93,7 +93,12 @@ function ready(){
   var opts = SERVER_VIEW.PLACEMENT_OPTIONS_parsed || {};
   var saved = (opts.current_values || {}).fields_config;
   if (saved) {
-    try { saved = JSON.parse(saved); } catch (_) {}
+    try {
+      if (typeof saved === 'string' && saved.startsWith('OCR1_')) {
+        saved = new TextDecoder().decode(Uint8Array.from(atob(saved.slice(5).replaceAll('-', '+').replaceAll('_', '/')), c => c.charCodeAt(0)));
+      }
+      saved = JSON.parse(saved);
+    } catch (_) {}
     show('result', saved.spike && saved.savedAt ? 'Сохранённая метка: ' + saved.savedAt : 'В действии уже есть настройка.');
   }
   fit();
@@ -108,11 +113,13 @@ document.getElementById('save').onclick = function(){
   show('result', 'Нажатие принято. Проверяю связь с Битрикс24…');
   if (!inited) { show('result', 'Нет связи с Битрикс24. Откройте настройки ещё раз.'); return; }
   var stamp = new Date().toISOString();
-  var value = JSON.stringify({version:1, spike:true, savedAt:stamp});
+  var json = JSON.stringify({version:1, spike:true, savedAt:stamp});
+  var value = 'OCR1_' + btoa(Array.from(new TextEncoder().encode(json), c => String.fromCharCode(c)).join(''))
+    .replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
   try {
     var opts = BX24.placement.info().options || {};
     if (!Object.prototype.hasOwnProperty.call(opts.properties || {}, 'fields_config')) throw Error('Нет свойства fields_config');
-    var message = 'Метка ' + stamp + '. Нажмите «Сохранить (Ctrl+Enter)» в окне действия.';
+    var message = 'Метка OCR1 ' + stamp + '. Сохраните действие, затем шаблон БП.';
     show('result', 'Вызван setPropertyValue. ' + message);
     fit();
     BX24.placement.call('setPropertyValue', {fields_config: value}, function(r){
@@ -148,14 +155,15 @@ function inspectSpike(body) {
   const field = Object.keys(props).find(k => /^fields_?config$/i.test(k));
   let value = field && props[field];
   if (Array.isArray(value) && value.length === 1) value = value[0];
-  const data = decodeJson(value);
+  const encoded = typeof value === 'string' && /^OCR1_[A-Za-z0-9_-]+$/.test(value);
+  const data = decodeJson(encoded ? Buffer.from(value.slice(5), 'base64url').toString('utf8') : value);
   const stamp = data?.savedAt;
   const valid = (data?.spike === true || data?.spike === 'true') &&
     typeof stamp === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(stamp);
   const hasConfig = value != null && value !== '';
   return {
     meta: { bag, format: Array.isArray(raw) ? 'array' : typeof raw,
-      count: Object.keys(props).length, field, hasConfig, valid },
+      count: Object.keys(props).length, field, hasConfig, encoded, valid },
     received: valid ? JSON.stringify({fields_config: JSON.stringify({version:1, spike:true, savedAt:stamp})}) : '',
     message: valid ? 'placement_spike: метка получена ' + stamp :
       hasConfig ? 'placement_spike: неверный формат метки' : 'placement_spike: fields_config отсутствует или пуст'
