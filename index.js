@@ -135,24 +135,51 @@ async function sendEvent(domain, accessToken, eventToken, returnValues, logMessa
   return data.result;
 }
 
+function decodeJson(value) {
+  if (typeof value !== 'string') return value;
+  try { return JSON.parse(value); } catch { return value; }
+}
+
+function inspectSpike(body) {
+  const bag = Object.keys(body).find(k => /^properties$/i.test(k));
+  const raw = bag && body[bag];
+  const decoded = decodeJson(raw);
+  const props = decoded && typeof decoded === 'object' ? decoded : {};
+  const field = Object.keys(props).find(k => /^fields_?config$/i.test(k));
+  let value = field && props[field];
+  if (Array.isArray(value) && value.length === 1) value = value[0];
+  const data = decodeJson(value);
+  const stamp = data?.savedAt;
+  const valid = (data?.spike === true || data?.spike === 'true') &&
+    typeof stamp === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(stamp);
+  const hasConfig = value != null && value !== '';
+  return {
+    meta: { bag, format: Array.isArray(raw) ? 'array' : typeof raw,
+      count: Object.keys(props).length, field, hasConfig, valid },
+    received: valid ? JSON.stringify({fields_config: JSON.stringify({version:1, spike:true, savedAt:stamp})}) : '',
+    message: valid ? 'placement_spike: метка получена ' + stamp :
+      hasConfig ? 'placement_spike: неверный формат метки' : 'placement_spike: fields_config отсутствует или пуст'
+  };
+}
+
 app.post('/handler', (req, res) => {
   res.status(200).json({ success: true });
   const body = req.body || {};
   const auth = body.auth || {};
-  const props = body.properties || {};
-  console.log('[spike/handler] incoming:', JSON.stringify({
-    code: body.code, document_id: body.document_id, document_type: body.document_type,
-    hasConfig: Boolean(props.fields_config), hasAccessToken: Boolean(auth.access_token), domain: auth.domain,
-  }).slice(0, 20000));
+  const spike = inspectSpike(body);
+  console.log('[spike/handler] incoming:', JSON.stringify(spike.meta));
   if (!auth.access_token || !body.event_token || auth.domain !== 'aslz.bitrix24.ru') {
     console.error('[spike/handler] нет access_token/event_token/domain — bizproc.event.send невозможен');
     return;
   }
   sendEvent(auth.domain, auth.access_token, body.event_token,
-    { received: JSON.stringify(props).slice(0, 60000) }, 'placement_spike: свойства получены')
+    { received: spike.received }, spike.message)
     .then(() => console.log('[spike/handler] bizproc.event.send OK'))
     .catch((e) => console.error('[spike/handler] bizproc.event.send failed:', e.message));
 });
 
 const port = process.env.PORT || 3000;
-app.listen(port, '0.0.0.0', () => console.log(`doc-extract-activity (spike) listening on ${port}`));
+if (require.main === module) {
+  app.listen(port, '0.0.0.0', () => console.log(`doc-extract-activity (spike) listening on ${port}`));
+}
+module.exports = { inspectSpike };
