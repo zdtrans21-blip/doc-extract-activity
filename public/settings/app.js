@@ -120,6 +120,7 @@ function addRow(row = {}) {
     validateRows();
   };
   rows.append(node);
+  insertButtons(node, BX24.placement.info().options);
 }
 function init() {
   const opts = BX24.placement.info().options;
@@ -148,6 +149,7 @@ function init() {
   const saved = values.fields_config ? decode(values.fields_config) : { version: 1, fields: [{}] };
   if (saved.version !== 1 || !Array.isArray(saved.fields))
     throw Error('Не удалось восстановить правила. Исходная конфигурация сохранена.');
+  insertButtons(el('form'), opts);
   saved.fields.forEach(addRow);
   el('context').textContent =
     opts.document_type[2] +
@@ -171,8 +173,10 @@ el('form').onsubmit = (e) => {
   e.preventDefault();
   if (!ready || !validateRows()) return el('feedback').scrollIntoView();
   const payload = Object.fromEntries(controls.map((c) => [c.id, c.value.trim()]));
-  payload.fields_config = encode({ version: 1, fields: Array.from(rows.children, rowData) });
   try {
+    const packed = packBindings(Array.from(rows.children, rowData), crypto.randomUUID());
+    payload.fields_config = encode(packed.config);
+    payload.bp_values = packed.values;
     feedback(
       'Настройки переданы. Сохраните действие кнопкой «Сохранить (Ctrl+Enter)», затем сохраните шаблон БП.',
       true,

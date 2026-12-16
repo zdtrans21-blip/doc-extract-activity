@@ -1,6 +1,61 @@
 * {
   box-sizing: border-box;
 }
+.insertion {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+}
+.insertion :is(input, textarea, select) {
+  flex: 1;
+  min-width: 0;
+}
+.insertion button {
+  margin-top: 5px;
+  width: 38px;
+  height: 38px;
+  flex: none;
+  padding: 0;
+  font-size: 20px;
+  line-height: 1;
+}
+#picker {
+  position: fixed;
+  inset: auto 0 auto 0;
+  margin: 0 auto;
+  width: min(520px, 95%);
+  padding: 16px;
+  color: inherit;
+  border: 1px solid #ced9e3;
+  border-radius: 12px;
+  box-shadow: 0 10px 38px #14395635;
+}
+#picker::backdrop {
+  background: #182e4950;
+}
+#picker .choices {
+  max-height: min(320px, 50vh);
+  overflow: auto;
+  margin-top: 10px;
+}
+#picker details {
+  padding: 10px;
+  margin-bottom: 5px;
+}
+#picker .choices button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  overflow-wrap: anywhere;
+}
+#picker .choices button:hover {
+  background: #eaf4ff;
+}
+#picker .dismiss {
+  padding: 3px 9px;
+  font-size: 19px;
+}
 body {
   margin: 0;
   color: #20344b;

@@ -1,6 +1,7 @@
 'use strict';
 const { session } = require('./scripts/spikePlacement');
-const code = 'doc_extract_to_fields';
+const native = process.argv.includes('--native');
+const code = native ? 'doc_extract_native' : 'doc_extract_to_fields';
 const title = { ru: 'Распознать документ и заполнить поля', en: 'Extract document fields' };
 const root = process.env.APP_URL || 'https://app-26e8e4522d19.vibecode.bitrix24.tech';
 const prop = (Name, Type = 'string', Default, Options) => ({
@@ -22,6 +23,7 @@ const body = {
   authUserId: 1,
   properties: {
     fields_config: prop('Правила извлечения', 'text'),
+    bp_values: prop('Значения бизнес-процесса для правил', 'text'),
     source_file_field: prop('Поле с файлом'),
     source_file_url: prop('Ссылка или ID файла Диска'),
     llm_api_url: prop('Адрес API'),
@@ -57,6 +59,26 @@ const body = {
     error_message: prop('Общая ошибка'),
   },
 };
+if (native) {
+  body.name = {
+    ru: 'Распознать документ — стандартная форма БП',
+    en: 'Extract document — standard workflow form',
+  };
+  body.description = body.name;
+  body.handler = root + '/handler/native';
+  body.usePlacement = 'N';
+  delete body.placementHandler;
+  delete body.properties.bp_values;
+  delete body.properties.fields_config;
+  body.properties.source_file_field = prop('Код поля файла, например UF_CRM_54_DFS_FILES_FROM_COMMENTARY');
+  body.properties.source_file_url = prop('Файл, ссылка или ID Диска из БП');
+  body.properties.field_rules = {
+    ...prop('Правила по строкам: код поля | что искать', 'text'),
+    Required: 'Y',
+    Description:
+      'Например TITLE | Номер договора. Тип определяется автоматически. Для обязательного поля добавьте ! перед кодом.',
+  };
+}
 const entity = process.env.BP_ENTITY_TYPE_ID || 'any';
 if (entity !== 'any') {
   if (!/^\d+$/.test(entity) || Number(entity) < 128) throw Error('BP_ENTITY_TYPE_ID');

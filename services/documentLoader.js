@@ -1,28 +1,60 @@
 'use strict';
-const { PublicError } = require('./bitrix');
+const { PublicError, origin } = require('./bitrix');
 const { key } = require('./fieldsMeta');
 const sharp = require('sharp');
 sharp.cache(false);
 sharp.concurrency(1);
 async function sources(api, p, meta, item) {
   const list = [];
-  if (p.source_file_field) {
-    const field = meta.get(key(p.source_file_field));
-    if (field?.type !== 'file') throw new PublicError('Поле источника не найдено или имеет другой тип');
+  function useField(field) {
     for (const ref of [].concat(item[field.code] || [])) {
       const url = ref?.urlMachine || ref?.url;
       if (!url) throw new PublicError('Для файла CRM нет ссылки urlMachine');
       list.push({ url, portal: true });
     }
   }
-  const link = String(p.source_file_url || '').trim();
-  if (link) {
+  async function useReference(ref, fromField = false) {
+    if (Array.isArray(ref)) {
+      for (const entry of ref) await useReference(entry, fromField);
+      return;
+    }
+    if (ref && typeof ref === 'object') {
+      const url = ref.urlMachine || ref.DOWNLOAD_URL || ref.url;
+      if (!url) throw new PublicError('У файла нет URL для скачивания');
+      list.push({ url, portal: true });
+      return;
+    }
+    const link = String(ref || '').trim();
+    if (!link) return;
+    const field = meta.get(key(link));
+    if (field?.type === 'file') {
+      useField(field);
+      return;
+    }
+    if (/^\{=/.test(link)) throw new PublicError('Битрикс24 не подставил значение файла');
+    if (/^\d+(?:[,;\s]+\d+)+$/.test(link)) {
+      for (const id of link.split(/[,;\s]+/)) await useReference(id, fromField);
+      return;
+    }
     if (/^\d+$/.test(link)) {
+      const attached = Array.from(meta.values())
+        .filter((f) => f.type === 'file')
+        .flatMap((f) => [].concat(item[f.code] || []))
+        .find((x) => String(x?.id) === link);
+      if (fromField && attached) {
+        await useReference(attached);
+        return;
+      }
       const file = await api.call('disk.file.get', { id: link });
       if (!file.DOWNLOAD_URL) throw new PublicError('Файл Диска недоступен');
       list.push({ url: file.DOWNLOAD_URL, portal: true });
-    } else list.push({ url: link });
+    } else if ((link.startsWith('/') && !link.startsWith('//')) || link.startsWith(origin + '/')) {
+      list.push({ url: link, portal: true });
+    } else if (link.startsWith('https://')) list.push({ url: link });
+    else throw new PublicError('Ожидается код поля файла, ссылка HTTPS или ID файла Диска');
   }
+  await useReference(p.source_file_field, true);
+  await useReference(p.source_file_url);
   if (!list.length) throw new PublicError('Нет файла для распознавания');
   return list.map((ref) => () => api.download(ref.url, ref.portal));
 }

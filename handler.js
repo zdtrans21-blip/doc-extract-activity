@@ -8,20 +8,55 @@ const { empty, coerce } = require('./services/coerce');
 const loader = require('./services/documentLoader');
 const extract = require('./services/llm');
 const { report, reject, failure } = require('./services/report');
+const { resolveBindings } = require('./services/bindings');
 
 function decode(value) {
   if (typeof value === 'string' && value.startsWith('OCR1_'))
     return Buffer.from(value.slice(5), 'base64url').toString('utf8');
   return value;
 }
-function config(raw) {
-  const input = decode(raw);
+function config(raw, values) {
+  let input = decode(raw);
+  if (typeof input === 'string') {
+    try {
+      input = JSON.parse(input);
+    } catch {
+      throw new PublicError('Некорректный JSON fields_config');
+    }
+  }
+  try {
+    input = resolveBindings(input, values);
+  } catch {
+    throw new PublicError(
+      'Не удалось подставить значения БП. Проверьте выражения и сохраните действие повторно.',
+    );
+  }
   const parsed = parseFieldsConfig(input);
   if (!parsed.ok)
     throw new PublicError(
       parsed.error.startsWith('fields_config —') ? 'Некорректный JSON fields_config' : parsed.error,
     );
   return parsed.config.fields;
+}
+function nativeRows(text, meta) {
+  const fields = String(text || '')
+    .split(/\r?\n/)
+    .filter((s) => s.trim())
+    .map((line, i) => {
+      const pos = line.indexOf('|');
+      if (pos < 1) throw new PublicError('Строка ' + (i + 1) + ' — укажите код поля | что искать');
+      const raw = line.slice(0, pos).trim();
+      const target = raw.replace(/^!/, '').trim();
+      const field = meta.get(key(target));
+      return {
+        target,
+        label: field?.name || target,
+        type: field?.type || 'string',
+        prompt: line.slice(pos + 1).trim(),
+        required: raw.startsWith('!'),
+      };
+    });
+  return config({ version: 1, fields });
 }
 function prepare(rows, meta) {
   for (const row of rows) {
@@ -134,8 +169,11 @@ async function run(body, api, recognize = extract, load = loader.load) {
   if (p.overwrite_policy && !['overwrite', 'fill_empty'].includes(p.overwrite_policy))
     throw new PublicError('Неизвестный режим перезаписи');
   const dry = p.write_mode === 'dry_run';
-  const rows = config(p.fields_config);
   const meta = metaMap((await api.call('crm.item.fields', { entityTypeId: ids.entityTypeId })).fields);
+  const rows =
+    body.code === 'doc_extract_native'
+      ? nativeRows(p.field_rules, meta)
+      : config(p.fields_config, p.bp_values);
   const valid = prepare(rows, meta);
   if (!valid.length) return report(rows, dry);
   const item = (await api.call('crm.item.get', ids)).item;
@@ -187,4 +225,4 @@ async function handle(body) {
   });
   console.log('[ocr] event.send OK status=%s', result.status);
 }
-module.exports = { handle, run, prepare, evaluate, config };
+module.exports = { handle, run, prepare, evaluate, config, nativeRows };

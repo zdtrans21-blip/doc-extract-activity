@@ -22,6 +22,7 @@ app.get('/', (_, res) =>
 );
 app.use('/ui', express.static(path.join(__dirname, 'public/settings'), { index: false }));
 app.get('/meta.js', (_, res) => res.sendFile(path.join(__dirname, 'services/fieldsMeta.js')));
+app.get('/bindings.js', (_, res) => res.sendFile(path.join(__dirname, 'services/bindings.js')));
 app.all('/settings', async (req, res) => {
   const body = req.body || {};
   let opts = body.PLACEMENT_OPTIONS || req.query.PLACEMENT_OPTIONS || {};
@@ -51,10 +52,10 @@ app.all('/settings', async (req, res) => {
       .replace('STATE_JSON', () => json),
   );
 });
-app.post('/handler', (req, res) => {
+app.post(['/handler', '/handler/native'], (req, res) => {
   res.status(200).json({ success: true });
   const body = req.body || {};
-  if (body.code !== 'doc_extract_to_fields') return;
+  if (!['doc_extract_to_fields', 'doc_extract_native'].includes(body.code)) return;
   handle(body).catch(() => console.error('[ocr] callback failed'));
 });
 app.use((err, req, res, next) => res.status(400).json({ success: false }));

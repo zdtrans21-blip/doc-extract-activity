@@ -10,6 +10,8 @@
     </script>
     <script src="https://api.bitrix24.com/api/v1/"></script>
     <script defer src="/meta.js"></script>
+    <script defer src="/bindings.js"></script>
+    <script defer src="/ui/picker.js"></script>
     <script defer src="/ui/app.js"></script>
   </head>
   <body>
@@ -23,7 +25,11 @@
         <h2>Источник документа</h2>
         <div class="grid">
           <label>Файл в карточке<select id="source_file_field"></select></label>
-          <label>Ссылка HTTPS или ID файла Диска<input id="source_file_url" placeholder="https://…" /></label>
+          <label
+            >Файл, ссылка или ID Диска из БП<input
+              id="source_file_url"
+              placeholder="https://… или значение БП"
+          /></label>
         </div>
         <label
           >Общие правила<textarea
@@ -145,5 +151,14 @@
         </div>
         <div class="warning"></div></article
     ></template>
+    <dialog id="picker" aria-labelledby="pickerTitle">
+      <div class="bar">
+        <h2 id="pickerTitle">Вставка значения</h2>
+        <button type="button" class="dismiss" aria-label="Закрыть">×</button>
+      </div>
+      <small class="destination"></small>
+      <input type="search" placeholder="Найти по названию или коду" aria-label="Поиск значения" />
+      <div class="choices"></div>
+    </dialog>
   </body>
 </html>
