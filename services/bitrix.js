@@ -4,9 +4,29 @@ const https = require('node:https');
 const dns = require('node:dns');
 const ip = require('ipaddr.js');
 const wait = require('node:timers/promises').setTimeout;
+const { AsyncLocalStorage } = require('node:async_hooks');
+const cancellation = new AsyncLocalStorage();
 const domain = 'aslz.bitrix24.ru';
 const origin = 'https://' + domain;
 class PublicError extends Error {}
+async function withTimeout(minutes, task) {
+  const controller = new AbortController();
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const error = new PublicError(
+        'Превышено время ожидания OCR (' + minutes + ' мин). Проверьте поля перед повторным запуском.',
+      );
+      reject(error);
+      controller.abort(error);
+    }, minutes * 60000);
+  });
+  try {
+    return await Promise.race([cancellation.run(controller.signal, task), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 function safeUrl(input) {
   let u;
   try {
@@ -35,13 +55,16 @@ const agent = new https.Agent({
 });
 async function request(url, options = {}, label = 'Запрос', retries = 3) {
   safeUrl(url);
+  const signal = cancellation.getStore();
   for (let i = 0; ; i++) {
+    signal?.throwIfAborted();
     try {
       const r = await axios({
         url: String(url),
         timeout: 30000,
         maxContentLength: 32 * 1024 * 1024,
         ...options,
+        signal,
         httpsAgent: agent,
         proxy: false,
         maxRedirects: 0,
@@ -50,7 +73,7 @@ async function request(url, options = {}, label = 'Запрос', retries = 3) {
     } catch (e) {
       const status = e.response?.status;
       if (i < retries && (status === 429 || status >= 500)) {
-        await wait(500 * 2 ** i);
+        await wait(500 * 2 ** i, undefined, { signal });
         continue;
       }
       const code = e.response?.data?.error;
@@ -102,4 +125,4 @@ function client(auth) {
   }
   return { call, download };
 }
-module.exports = { client, request, PublicError, origin, safeUrl };
+module.exports = { client, request, PublicError, origin, safeUrl, withTimeout };

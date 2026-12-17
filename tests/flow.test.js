@@ -70,6 +70,50 @@ test('mocked Bitrix and LLM: image, invalid JSON retry, report, callback on erro
   await handle(body);
   assert.equal(sent[1].status, 'error');
   assert.equal(llm, 2);
+
+  body.code = 'doc_extract_native';
+  Object.assign(body.properties, {
+    FIELD_RULES_10: 'TITLE | Номер',
+    TIMEOUT_MINUTES: '1',
+    write_mode: 'write',
+  });
+  const adapterBeforeTimeout = axios.defaults.adapter;
+  const started = Promise.withResolvers();
+  const late = Promise.withResolvers();
+  let writes = 0;
+  axios.defaults.adapter = async (opt) => {
+    if (opt.url.includes('crm.item.update')) writes++;
+    if (opt.url.includes('model.example.org')) {
+      started.resolve(opt.signal);
+      return late.promise;
+    }
+    return adapterBeforeTimeout(opt);
+  };
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const pending = handle(body);
+  const signal = await started.promise;
+  t.mock.timers.tick(59999);
+  assert.equal(signal.aborted, false);
+  t.mock.timers.tick(1);
+  await pending;
+  assert.equal(signal.aborted, true);
+  assert.equal(sent[2].status, 'error');
+  assert.match(sent[2].error_message, /ожидания OCR.*1 мин/);
+  late.resolve({
+    data: { choices: [{ message: { content: '{"fields":[{"index":1,"value":"late","confidence":1}]}' } }] },
+  });
+  await new Promise(setImmediate);
+  assert.equal(writes, 0);
+  assert.equal(sent.length, 3);
+  body.properties.TIMEOUT_MINUTES = '0';
+  await handle(body);
+  assert.match(sent[3].error_message, /от 1 до 60/);
+});
+test('standard form supports 100 distinct targets and rejects 101', () => {
+  const { nativeRows } = require('../handler');
+  const rules = Array.from({ length: 100 }, (_, i) => 'UF_CRM_1_' + i + ' | Значение ' + i).join('\n');
+  assert.equal(nativeRows(rules, new Map()).length, 100);
+  assert.throws(() => nativeRows(rules + '\nTITLE | Номер', new Map()), /максимум 100/);
 });
 test('settings routes never echo authentication tokens', async (t) => {
   const listener = app.listen(0, '127.0.0.1');

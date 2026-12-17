@@ -1,5 +1,6 @@
 'use strict';
 const { session } = require('./scripts/spikePlacement');
+const { ruleKeys } = require('./services/native');
 const native = process.argv.includes('--native');
 const code = native ? 'doc_extract_native' : 'doc_extract_to_fields';
 const title = { ru: 'Распознать документ и заполнить поля', en: 'Extract document fields' };
@@ -72,12 +73,14 @@ if (native) {
   delete body.properties.fields_config;
   body.properties.source_file_field = prop('Код поля файла, например UF_CRM_54_DFS_FILES_FROM_COMMENTARY');
   body.properties.source_file_url = prop('Файл, ссылка или ID Диска из БП');
-  body.properties.field_rules = {
-    ...prop('Правила по строкам: код поля | что искать', 'text'),
-    Required: 'Y',
-    Description:
-      'Например TITLE | Номер договора. Тип определяется автоматически. Для обязательного поля добавьте ! перед кодом.',
-  };
+  body.properties.timeout_minutes = prop('Время ожидания OCR в минутах (1–60)', 'int', '5');
+  ruleKeys.forEach((key, i) => {
+    body.properties[key] = {
+      ...prop('Правила ' + (i + 1) + ' · код поля | что искать', 'text'),
+      Description:
+        'По одному правилу на строку, до 100 суммарно. Например TITLE | Номер договора. Для обязательного поля добавьте ! перед кодом.',
+    };
+  });
 }
 const entity = process.env.BP_ENTITY_TYPE_ID || 'any';
 if (entity !== 'any') {

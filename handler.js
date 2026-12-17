@@ -1,6 +1,7 @@
 'use strict';
 const crypto = require('node:crypto');
-const { client, PublicError } = require('./services/bitrix');
+const { client, PublicError, withTimeout } = require('./services/bitrix');
+const { ruleKeys } = require('./services/native');
 const { parseDocumentId, entityTypeIdFromDocumentType } = require('./services/documentId');
 const { parseFieldsConfig } = require('./services/configSchema');
 const { metaMap, key, validate } = require('./services/fieldsMeta');
@@ -153,11 +154,13 @@ async function comment(api, ids, result, event) {
     result.report += '\n⚠️ Не удалось проверить или добавить комментарий.';
   }
 }
-async function run(body, api, recognize = extract, load = loader.load) {
-  const start = Date.now();
+function properties(body) {
   const props = body.properties ?? body.PROPERTIES;
   const bag = typeof props === 'string' ? JSON.parse(props) : props;
-  const p = Object.fromEntries(Object.entries(bag || {}).map(([k, v]) => [k.toLowerCase(), v]));
+  return Object.fromEntries(Object.entries(bag || {}).map(([k, v]) => [k.toLowerCase(), v]));
+}
+async function run(body, api, recognize = extract, load = loader.load, p = properties(body)) {
+  const start = Date.now();
   const parsed = parseDocumentId(body.document_id);
   const dynamic = parsed.entityTypeId || entityTypeIdFromDocumentType(body.document_type);
   if (!dynamic) throw new PublicError('Нужен документ смарт-процесса DYNAMIC');
@@ -172,7 +175,7 @@ async function run(body, api, recognize = extract, load = loader.load) {
   const meta = metaMap((await api.call('crm.item.fields', { entityTypeId: ids.entityTypeId })).fields);
   const rows =
     body.code === 'doc_extract_native'
-      ? nativeRows(p.field_rules, meta)
+      ? nativeRows(ruleKeys.map((key) => p[key]).join('\n'), meta)
       : config(p.fields_config, p.bp_values);
   const valid = prepare(rows, meta);
   if (!valid.length) return report(rows, dry);
@@ -207,7 +210,12 @@ async function handle(body) {
   if (!body.event_token) throw new PublicError('Нет event_token');
   let result;
   try {
-    result = await run(body, api);
+    const p = properties(body);
+    const minutes = Number(String(p.timeout_minutes ?? '').trim() || 5);
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 60)
+      throw new PublicError('Время ожидания OCR должно быть целым числом от 1 до 60 минут');
+    // Keep event.send outside the cancelled request context.
+    result = await withTimeout(minutes, () => run(body, api, extract, loader.load, p));
   } catch (e) {
     result = failure(e instanceof PublicError ? e.message : 'Ошибка обработки документа или параметров');
   }
