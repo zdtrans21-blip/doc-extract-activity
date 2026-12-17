@@ -27,10 +27,21 @@ const body = {
     bp_values: prop('Значения бизнес-процесса для правил', 'text'),
     source_file_field: prop('Поле с файлом'),
     source_file_url: prop('Ссылка или ID файла Диска'),
-    llm_api_url: prop('Адрес API'),
+    llm_provider: prop('Подключение к модели', 'select', 'openai', {
+      openai: 'OpenAI-совместимое (Bearer или Basic)',
+      gigachat: 'GigaChat (OAuth 2.0)',
+    }),
+    llm_api_url: prop('Адрес API (OpenAI-совместимый)'),
     llm_model: prop('Модель'),
     llm_credential_key: prop('Ключ LLM'),
     llm_credential_user: prop('Пользователь Basic Auth'),
+    gigachat_scope: prop('GigaChat — тип доступа', 'select', 'GIGACHAT_API_PERS', {
+      GIGACHAT_API_PERS: 'PERS — физические лица',
+      GIGACHAT_API_B2B: 'B2B — пакеты для бизнеса',
+      GIGACHAT_API_CORP: 'CORP — оплата по факту',
+    }),
+    gigachat_key: prop('GigaChat — ключ авторизации (если не задан на сервере)'),
+    gigachat_model: prop('GigaChat — модель', 'string', 'GigaChat-2-Pro'),
     vision: prop('Распознавание', 'select', 'auto', {
       auto: 'Автоматически',
       always: 'Всегда по изображению',

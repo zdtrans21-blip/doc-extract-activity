@@ -122,6 +122,13 @@ function addRow(row = {}) {
   rows.append(node);
   insertButtons(node, BX24.placement.info().options);
 }
+function showProvider() {
+  const giga = el('llm_provider').value === 'gigachat';
+  el('giga-settings').style.display = giga ? '' : 'none';
+  el('openai-settings').style.display = giga ? 'none' : '';
+  el('llm_api_url').disabled = giga;
+}
+el('llm_provider').onchange = showProvider;
 function init() {
   const opts = BX24.placement.info().options;
   if (!opts?.document_type?.[2]?.startsWith('DYNAMIC_') || !opts.properties?.fields_config)
@@ -146,6 +153,7 @@ function init() {
   for (const c of controls) {
     if (c.id !== 'source_file_field' && values[c.id] != null && values[c.id] !== '') c.value = values[c.id];
   }
+  showProvider();
   const saved = values.fields_config ? decode(values.fields_config) : { version: 1, fields: [{}] };
   if (saved.version !== 1 || !Array.isArray(saved.fields))
     throw Error('Не удалось восстановить правила. Исходная конфигурация сохранена.');

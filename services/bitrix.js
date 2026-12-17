@@ -125,4 +125,12 @@ function client(auth) {
   }
   return { call, download };
 }
-module.exports = { client, request, PublicError, origin, safeUrl, withTimeout };
+module.exports = {
+  client,
+  request,
+  PublicError,
+  origin,
+  safeUrl,
+  withTimeout,
+  currentSignal: () => cancellation.getStore(),
+};

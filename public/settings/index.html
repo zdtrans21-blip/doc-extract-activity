@@ -80,6 +80,35 @@
         <summary>Модель и доступ</summary>
         <div class="grid">
           <label class="full"
+            >Подключение к модели<select id="llm_provider">
+              <option value="openai">OpenAI-совместимое (Bearer или Basic)</option>
+              <option value="gigachat">GigaChat (OAuth 2.0)</option>
+            </select></label
+          >
+        </div>
+        <div id="giga-settings" class="grid" style="display: none">
+          <label
+            >Тип доступа<select id="gigachat_scope">
+              <option value="GIGACHAT_API_PERS">PERS — физические лица</option>
+              <option value="GIGACHAT_API_B2B">B2B — пакеты для бизнеса</option>
+              <option value="GIGACHAT_API_CORP">CORP — оплата по факту</option>
+            </select></label
+          >
+          <label>Модель GigaChat<input id="gigachat_model" placeholder="GigaChat-2-Pro" /></label>
+          <label class="full"
+            >Ключ авторизации GigaChat<input
+              id="gigachat_key"
+              type="password"
+              autocomplete="new-password"
+              placeholder="GIGACHAT_AUTH_KEY на сервере"
+          /></label>
+          <small class="full"
+            >Токен обновляется автоматически. До 10 изображений за запуск. Введённый ключ сохраняется в
+            шаблоне БП.</small
+          >
+        </div>
+        <div id="openai-settings" class="grid">
+          <label class="full"
             >Адрес API, совместимого с OpenAI<input
               id="llm_api_url"
               type="url"
@@ -94,6 +123,8 @@
               placeholder="Из окружения сервера"
           /></label>
           <label>Пользователь Basic Auth<input id="llm_credential_user" /></label>
+        </div>
+        <div class="grid">
           <label
             >Чтение PDF<select id="vision">
               <option value="auto">Текст или изображение</option>
@@ -107,7 +138,7 @@
         </div>
         <small
           >Модель получит содержимое документа. Введённый ключ хранится в шаблоне БП. Для общего ключа
-          используйте LLM_API_KEY на сервере.</small
+          используйте GIGACHAT_AUTH_KEY для GigaChat или LLM_API_KEY для остальных моделей на сервере.</small
         >
       </details>
       <details>
